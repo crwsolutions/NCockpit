@@ -27,13 +27,14 @@
             </VerticalStackLayout>
 
             <!-- Search box -->
-            <Entry Grid.Column="1"
-                   WidthRequest="300"
-                   Text="{Binding SearchQuery, Mode=TwoWay}"
-                   Placeholder="Search projects..."
-                   FontSize="13"
-                   BackgroundColor="White"
-                   VerticalOptions="Center" />
+            <SearchBar Grid.Column="1"
+                       WidthRequest="300"
+                       Text="{Binding SearchQuery, Mode=TwoWay}"
+                       Placeholder="Search projects..."
+                       FontSize="13"
+                       BackgroundColor="White"
+                       CancelButtonColor="{StaticResource TextMuted}"
+                       VerticalOptions="Center" />
 
             <!-- Rescan button -->
             <Button Grid.Column="2"
