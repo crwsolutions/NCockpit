@@ -68,13 +68,13 @@
 	</ItemGroup>
 
 	<ItemGroup>
-		<PackageReference Include="Microsoft.Maui.Controls" Version="11.0.10" />
-		<PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="11.0.0" />
+		<PackageReference Include="Microsoft.Maui.Controls" Version="11.0.20" />
+		<PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="11.0.1" />
 		<PackageReference Include="CommunityToolkit.Maui" Version="17.0.0" />
 		<PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
-		<PackageReference Include="NTokenizers" Version="9.0.0" />
-		<PackageReference Include="Microsoft.Data.Sqlite" Version="11.0.0" />
-		<PackageReference Include="Dapper" Version="2.1.86" />
+		<PackageReference Include="NTokenizers" Version="10.0.0" />
+		<PackageReference Include="Microsoft.Data.Sqlite" Version="11.0.1" />
+		<PackageReference Include="Dapper" Version="2.1.100" />
 		<PackageReference Include="Microsoft.Maui.DevFlow.Agent" Version="0.1.0-preview.14.26555.2" />
 	</ItemGroup>
 
