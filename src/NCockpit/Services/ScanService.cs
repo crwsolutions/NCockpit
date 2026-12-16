@@ -31,7 +31,6 @@ public class ScanService : IScanService
     private readonly IProjectRepository _projectRepository;
     private readonly ISupportingFolderRepository _supportingFolderRepository;
 
-    private static readonly string[] SolutionExtensions = [".sln", ".slnx"];
     private static readonly string[] SkipDirectories =
     [
         ".git", "bin", "obj", "node_modules", "packages",
@@ -221,7 +220,7 @@ public class ScanService : IScanService
 
             foreach (var file in files)
             {
-                if (SolutionExtensions.Contains(System.IO.Path.GetExtension(file), StringComparer.OrdinalIgnoreCase))
+                if (SolutionFileParser.SolutionExtensions.Contains(System.IO.Path.GetExtension(file), StringComparer.OrdinalIgnoreCase))
                 {
                     orphanSolutions.Add(file);
                 }
@@ -396,7 +395,7 @@ public class ScanService : IScanService
 
             foreach (var file in files)
             {
-                if (SolutionExtensions.Contains(System.IO.Path.GetExtension(file), StringComparer.OrdinalIgnoreCase))
+                if (SolutionFileParser.SolutionExtensions.Contains(System.IO.Path.GetExtension(file), StringComparer.OrdinalIgnoreCase))
                 {
                     found.Add(file);
                 }

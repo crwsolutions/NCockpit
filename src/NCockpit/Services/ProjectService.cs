@@ -27,12 +27,15 @@ public interface IProjectService
     Task TouchAsync(int id);
 
     /// <summary>
-    /// Re-read the on-disk metadata for a single project (every solution with
-    /// its projects, the orphan project files, the solution last-write time,
-    /// the root files and the git remote) and persist it. Stale favorite
-    /// choices (a file that no longer exists) are re-guessed so one always
-    /// exists. The filesystem is the source of truth; this is a lightweight
-    /// refresh that does not walk the folder tree beyond the project root.
+    /// Re-read the on-disk metadata for a single project (the solution files
+    /// re-discovered on disk, every solution with its projects, the orphan
+    /// project files, the solution last-write time, the root files and the git
+    /// remote) and persist it. Stale favorite choices (a file that no longer
+    /// exists) are re-guessed so one always exists. The filesystem is the
+    /// source of truth; this is a lightweight refresh that only walks the
+    /// project root. The input instance is not mutated: a refreshed copy is
+    /// returned, so callers that assign it to an observable property see a
+    /// changed reference and update their bindings.
     /// </summary>
     Task<Project> RefreshProjectAsync(Project project);
 
@@ -88,7 +91,16 @@ public class ProjectService : IProjectService
 
     public async Task<Project> RefreshProjectAsync(Project project)
     {
-        var solutions = ParseSolutionPaths(project.SolutionsJson);
+        // Refresh works on a copy: the caller assigns the result to an
+        // observable property, which only notifies on a changed reference.
+        var refreshed = CloneProject(project);
+
+        // Re-discover the solution files on disk instead of trusting the
+        // persisted list: a rename (e.g. .sln -> .slnx) or a newly added
+        // solution must show up on a refresh, not only on a full scan.
+        var solutions = await SolutionFileParser.DiscoverSolutionFilesAsync(refreshed.FolderPath);
+        refreshed.Type = solutions.Count > 0 ? ProjectType.Solution : ProjectType.Folder;
+        refreshed.SolutionsJson = ProjectMetadataDiscovery.DiscoverSolutionsJson(solutions);
 
         if (solutions.Count > 0)
         {
@@ -100,48 +112,74 @@ public class ProjectService : IProjectService
             var withProjects = DeserializeSolutionProjects(withProjectsJson);
 
             var orphanProjectsJson = await ProjectMetadataDiscovery.DiscoverOrphanProjectsJsonAsync(
-                project.FolderPath, withProjects);
+                refreshed.FolderPath, withProjects);
 
             // Re-resolve the favorites against the current on-disk state: a
             // stale choice (a file that no longer exists) falls back to the
             // smart guess so one always exists.
             var favoriteSolution = ScanService.ResolveFavoriteSolution(
-                project.FavoriteSolutionPath,
-                project.Name,
+                refreshed.FavoriteSolutionPath,
+                refreshed.Name,
                 solutions,
                 withProjects,
-                project.SolutionLastUsedUnix,
-                project.SolutionPath);
+                refreshed.SolutionLastUsedUnix,
+                refreshed.SolutionPath);
 
-            project.SolutionPath = favoriteSolution;
-            project.SolutionLastWriteUnix = ProjectMetadataDiscovery.GetSolutionLastWriteUnix(favoriteSolution);
-            project.SolutionProjectsJson = withProjectsJson;
-            project.OrphanProjectsJson = orphanProjectsJson;
+            refreshed.SolutionPath = favoriteSolution;
+            refreshed.SolutionLastWriteUnix = ProjectMetadataDiscovery.GetSolutionLastWriteUnix(favoriteSolution);
+            refreshed.SolutionProjectsJson = withProjectsJson;
+            refreshed.OrphanProjectsJson = orphanProjectsJson;
 
-            var favoriteProject = ResolveFavoriteProject(project, withProjects);
+            var favoriteProject = ResolveFavoriteProject(refreshed, withProjects);
             if (favoriteProject is not null)
             {
-                project.FavoriteProjectPath = favoriteProject.ProjectPath;
+                refreshed.FavoriteProjectPath = favoriteProject.ProjectPath;
             }
         }
         else
         {
             // Folder type: no solution file to read metadata from.
-            project.SolutionLastWriteUnix = null;
-            project.SolutionProjectsJson = null;
-            project.OrphanProjectsJson = null;
-            project.FavoriteProjectPath = null;
+            refreshed.SolutionLastWriteUnix = null;
+            refreshed.SolutionProjectsJson = null;
+            refreshed.OrphanProjectsJson = null;
+            refreshed.FavoriteProjectPath = null;
         }
 
-        project.FilesJson = ProjectMetadataDiscovery.DiscoverRootFilesJson(project.FolderPath);
-        project.GitRepoUrl = ProjectMetadataDiscovery.GetGitRepoUrl(project.FolderPath);
+        refreshed.FilesJson = ProjectMetadataDiscovery.DiscoverRootFilesJson(refreshed.FolderPath);
+        refreshed.GitRepoUrl = ProjectMetadataDiscovery.GetGitRepoUrl(refreshed.FolderPath);
 
         // The refresh does not change discovery state; keep the original
         // LastSeenUnix/ScanUnix so the project is not pruned by the next scan.
-        await _repository.UpsertAsync(project);
+        await _repository.UpsertAsync(refreshed);
 
-        return project;
+        return refreshed;
     }
+
+    /// <summary>
+    /// Shallow copy of a project row.
+    /// </summary>
+    private static Project CloneProject(Project source) => new()
+    {
+        Id = source.Id,
+        Name = source.Name,
+        Type = source.Type,
+        SolutionPath = source.SolutionPath,
+        FolderPath = source.FolderPath,
+        LastSeenUnix = source.LastSeenUnix,
+        ScanUnix = source.ScanUnix,
+        FolderId = source.FolderId,
+        IsFavorite = source.IsFavorite,
+        LastUsedUnix = source.LastUsedUnix,
+        SolutionLastWriteUnix = source.SolutionLastWriteUnix,
+        FilesJson = source.FilesJson,
+        GitRepoUrl = source.GitRepoUrl,
+        SolutionProjectsJson = source.SolutionProjectsJson,
+        OrphanProjectsJson = source.OrphanProjectsJson,
+        SolutionsJson = source.SolutionsJson,
+        SolutionLastUsedUnix = source.SolutionLastUsedUnix,
+        FavoriteSolutionPath = source.FavoriteSolutionPath,
+        FavoriteProjectPath = source.FavoriteProjectPath
+    };
 
     public async Task<string> SetFavoriteSolutionAsync(int projectId, string? solutionPath)
     {

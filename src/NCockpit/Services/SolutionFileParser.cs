@@ -21,6 +21,12 @@ public static class SolutionFileParser
     public static readonly string[] ProjectExtensions = [".csproj", ".fsproj", ".vbproj"];
 
     /// <summary>
+    /// The solution file extensions discovered by the scan and the refresh.
+    /// Exposed so both walks consider exactly the same file types.
+    /// </summary>
+    public static readonly string[] SolutionExtensions = [".sln", ".slnx"];
+
+    /// <summary>
     /// Returns the projects referenced by the given solution file, each with
     /// its name, folder and full project-file path. Returns an empty list when
     /// the solution file is missing, unreadable, or references no resolvable
@@ -91,9 +97,63 @@ public static class SolutionFileParser
         IEnumerable<string>? skipPaths,
         CancellationToken cancellationToken)
     {
+        var paths = await WalkForFilesAsync(
+            root,
+            skipPaths,
+            file => ProjectExtensions.Contains(Path.GetExtension(file), StringComparer.OrdinalIgnoreCase),
+            cancellationToken);
+
         var found = new List<SolutionProject>();
+        foreach (var file in paths)
+        {
+            var metadata = await ProjectFileMetadata.ReadAsync(file);
+            found.Add(new SolutionProject
+            {
+                Name = metadata.Name,
+                FolderPath = Path.GetDirectoryName(file)!,
+                ProjectPath = file,
+                Type = metadata.TypeLabel,
+                Sdk = metadata.Sdk,
+                TargetFrameworks = metadata.TargetFrameworks,
+                Version = metadata.Version,
+                OutputType = metadata.OutputType
+            });
+        }
+
+        return found;
+    }
+
+    /// <summary>
+    /// Recursively collects every solution file (<see cref="SolutionExtensions"/>)
+    /// under the given root. Used by the single-project refresh to re-discover
+    /// the solutions on disk (a rename such as .sln -> .slnx must show up).
+    /// Resilience rules match <see cref="DiscoverProjectFilesAsync"/>.
+    /// </summary>
+    public static Task<List<string>> DiscoverSolutionFilesAsync(
+        string root,
+        CancellationToken cancellationToken = default)
+    {
+        return WalkForFilesAsync(
+            root,
+            null,
+            file => SolutionExtensions.Contains(Path.GetExtension(file), StringComparer.OrdinalIgnoreCase),
+            cancellationToken);
+    }
+
+    /// <summary>
+    /// Walks the tree under <paramref name="root"/> and returns every file for
+    /// which <paramref name="include"/> is true. Common noise folders, inner
+    /// repositories (.git) and <paramref name="skipPaths"/> are pruned;
+    /// inaccessible entries are skipped and never throw.
+    /// </summary>
+    private static async Task<List<string>> WalkForFilesAsync(
+        string root,
+        IEnumerable<string>? skipPaths,
+        Func<string, bool> include,
+        CancellationToken cancellationToken)
+    {
+        var found = new List<string>();
         var skip = skipPaths?.ToHashSet(StringComparer.OrdinalIgnoreCase) ?? [];
-        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         var enumeration = new Stack<string>();
         enumeration.Push(root);
@@ -122,35 +182,18 @@ public static class SolutionFileParser
 
             foreach (var file in files)
             {
-                if (!ProjectExtensions.Contains(Path.GetExtension(file), StringComparer.OrdinalIgnoreCase))
+                if (include(file))
                 {
-                    continue;
+                    found.Add(file);
                 }
-
-                if (!seen.Add(file))
-                {
-                    continue;
-                }
-
-                var metadata = await ProjectFileMetadata.ReadAsync(file);
-                found.Add(new SolutionProject
-                {
-                    Name = metadata.Name,
-                    FolderPath = Path.GetDirectoryName(file)!,
-                    ProjectPath = file,
-                    Type = metadata.TypeLabel,
-                    Sdk = metadata.Sdk,
-                    TargetFrameworks = metadata.TargetFrameworks,
-                    Version = metadata.Version,
-                    OutputType = metadata.OutputType
-                });
             }
 
             foreach (var directory in directories)
             {
                 var name = Path.GetFileName(directory);
 
-                // Common noise folders and registered supporting folders.
+                // Common noise folders, inner repositories and registered
+                // supporting folders.
                 if (name is ".git" or "bin" or "obj" or "node_modules" or "packages" or ".vs" or ".idea" or ".gradle" or "dist" or "build")
                 {
                     continue;

@@ -1007,11 +1007,11 @@ public partial class ProjectDetailsPageViewModel : ObservableObject, IQueryAttri
     }
 
     /// <summary>
-    /// Refresh the current project only: re-read every solution's projects,
-    /// the orphan project files, the solution last-write time, the root files
-    /// and the git remote, then re-parse the README and reload the linked
-    /// supporting folders. This does not walk the folder tree or touch other
-    /// projects.
+    /// Refresh the current project only: re-discover the solution files on
+    /// disk, re-read every solution's projects, the orphan project files, the
+    /// solution last-write time, the root files and the git remote, then
+    /// re-parse the README and reload the linked supporting folders. The walk
+    /// is bounded to the project root; other projects are not touched.
     /// </summary>
     [RelayCommand(CanExecute = nameof(CanRefreshProject))]
     private async Task RefreshProjectAsync()
