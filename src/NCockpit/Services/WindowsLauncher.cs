@@ -27,6 +27,12 @@ public interface IWindowsLauncher
     /// Returns false when VS Code is not installed or the launch fails.
     /// </summary>
     bool TryOpenInVsCode(string path);
+
+    /// <summary>
+    /// Open a console (Windows Terminal, falling back to cmd) in a local
+    /// folder. Returns false when the folder does not exist or the launch fails.
+    /// </summary>
+    bool TryOpenConsole(string path);
 }
 
 /// <summary>
@@ -123,6 +129,49 @@ public class WindowsLauncher : IWindowsLauncher
             {
                 FileName = "code",
                 Arguments = $"\"{path}\"",
+                UseShellExecute = true
+            });
+            return true;
+#else
+            return false;
+#endif
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    public bool TryOpenConsole(string path)
+    {
+        try
+        {
+            if (!Directory.Exists(path))
+            {
+                return false;
+            }
+
+#if WINDOWS
+            try
+            {
+                Process.Start(new ProcessStartInfo
+                {
+                    FileName = "wt",
+                    Arguments = $"-d \"{path}\"",
+                    UseShellExecute = true
+                });
+                return true;
+            }
+            catch
+            {
+                // Windows Terminal is not installed: fall back to cmd.
+            }
+
+            Process.Start(new ProcessStartInfo
+            {
+                FileName = "cmd.exe",
+                Arguments = "/k",
+                WorkingDirectory = path,
                 UseShellExecute = true
             });
             return true;

@@ -189,6 +189,36 @@
 
                             <BoxView HeightRequest="1" Color="{StaticResource Border}" HorizontalOptions="Fill" />
 
+                            <!-- Build output folder shortcuts: obj, bin\Debug and
+                                         bin\Release (plus any net* framework folder
+                                         under bin). Tapping a row opens the folder
+                                         in Explorer; the console glyph opens a
+                                         terminal there. -->
+                            <VerticalStackLayout BindableLayout.ItemsSource="{Binding BuildFolderShortcuts}"
+                                                 Spacing="2"
+                                                 IsVisible="{Binding HasBuildFolderShortcuts}">
+                                <BindableLayout.ItemTemplate>
+                                    <DataTemplate x:DataType="models:BuildFolderShortcut">
+                                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                            <cv:FolderAction Text="{Binding Label}" Path="{Binding Path}" />
+                                            <Button Grid.Column="1"
+                                                    Style="{StaticResource SmallButton}"
+                                                    FontFamily="FontAwesomeSolid"
+                                                    BackgroundColor="{StaticResource Navy}"
+                                                    FontSize="14"
+                                                    Padding="8,4"
+                                                    Text="&#xf120;"
+                                                    Command="{Binding Source={x:Reference ContentGrid}, Path=BindingContext.OpenConsoleCommand, Mode=OneTime}"
+                                                    CommandParameter="{Binding Path}"
+                                                    VerticalOptions="Center"
+                                                    SemanticProperties.Description="Open console here" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </BindableLayout.ItemTemplate>
+                            </VerticalStackLayout>
+
+                            <BoxView HeightRequest="1" Color="{StaticResource Border}" HorizontalOptions="Fill" />
+
                             <!-- Git state of the repository holding the selected project, read live so the panel says what is actual now. -->
                             <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12"
                                           IsVisible="{Binding IsGitRepository}">

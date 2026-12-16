@@ -1,4 +1,6 @@
+using System.IO;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using CommunityToolkit.Maui;
 using CommunityToolkit.Maui.Extensions;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -23,6 +25,13 @@ namespace NCockpit.ViewModels;
 public partial class ProjectDetailsPageViewModel : ObservableObject, IQueryAttributable
 {
     private static readonly DateTime UnixEpoch = new(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+
+    /// <summary>
+    /// Matches target framework folder names under bin: plain ones (net10.0,
+    /// net11.0) and platform-qualified ones (net11.0-windows10.0.19041.0).
+    /// </summary>
+    [GeneratedRegex(@"\Anet\d+\.\d+(-[\w.]+)?\z", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
+    private static partial Regex TargetFrameworkFolderNameRegex();
 
     /// <summary>
     /// Colour of the git status row: green for a clean working tree, amber when
@@ -288,6 +297,20 @@ public partial class ProjectDetailsPageViewModel : ObservableObject, IQueryAttri
     /// </summary>
     [ObservableProperty]
     public partial string? LastScannedDisplay { get; set; }
+
+    /// <summary>
+    /// Build output folder shortcuts of the favorite project shown in the
+    /// Project info panel: obj, bin\Debug and bin\Release, plus any target
+    /// framework folder (net10.0, net11.0, ...) under bin that exists.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasBuildFolderShortcuts))]
+    public partial List<BuildFolderShortcut> BuildFolderShortcuts { get; set; } = [];
+
+    /// <summary>
+    /// Whether any build output folder shortcut exists to show.
+    /// </summary>
+    public bool HasBuildFolderShortcuts => BuildFolderShortcuts.Count > 0;
 
     /// <summary>
     /// Whether a favorite project exists to show in the Project info panel.
@@ -592,6 +615,7 @@ public partial class ProjectDetailsPageViewModel : ObservableObject, IQueryAttri
             return;
         }
 
+        BuildFolderShortcuts = BuildBuildFolderShortcuts(favorite?.FolderPath ?? project.FolderPath);
         GitBranchDisplay = branch ?? "Unknown";
         GitStatusDisplay = status?.ToDisplayString() ?? (IsGitRepository ? "Unknown" : null);
         GitStatusColor = status switch
@@ -626,6 +650,7 @@ public partial class ProjectDetailsPageViewModel : ObservableObject, IQueryAttri
     private void ClearProjectInfo()
     {
         _infoLoadSequence++;
+        BuildFolderShortcuts = [];
         InfoProjectType = null;
         InfoProjectVersion = null;
         InfoProjectTargetFrameworks = null;
@@ -636,6 +661,53 @@ public partial class ProjectDetailsPageViewModel : ObservableObject, IQueryAttri
         GitStatusColor = GitUnknownColor;
         IsGitRepository = false;
         LastScannedDisplay = null;
+    }
+
+    /// <summary>
+    /// The build output folder shortcuts of a project folder: obj, bin\Debug
+    /// and bin\Release (always listed, as the three shortcuts the user asked
+    /// for), plus the target framework folders under bin that exist
+    /// (<see cref="TargetFrameworkFolderNameRegex"/>: net10.0,
+    /// net11.0-windows10.0.19041.0, ...).
+    /// </summary>
+    private static List<BuildFolderShortcut> BuildBuildFolderShortcuts(string folderPath)
+    {
+        var shortcuts = new List<BuildFolderShortcut>();
+        if (string.IsNullOrWhiteSpace(folderPath))
+        {
+            return shortcuts;
+        }
+
+        // The segments must not start with a separator: Path.Combine would
+        // treat a rooted segment as the whole result and drop folderPath.
+        foreach (var (segment, label) in new[]
+                 {
+                     ("obj", @"\obj"),
+                     (@"bin\Debug", @"\bin\Debug"),
+                     (@"bin\Release", @"\bin\Release")
+                 })
+        {
+            var path = Path.Combine(folderPath, segment);
+            shortcuts.Add(new BuildFolderShortcut(label, path));
+
+            try
+            {
+                foreach (var directory in Directory.EnumerateDirectories(path))
+                {
+                    var name = Path.GetFileName(directory);
+                    if (TargetFrameworkFolderNameRegex().IsMatch(name))
+                    {
+                        shortcuts.Add(new BuildFolderShortcut($@"{label}\{name}", directory));
+                    }
+                }
+            }
+            catch
+            {
+                // An unreadable folder just means no framework shortcuts.
+            }
+        }
+
+        return shortcuts;
     }
 
     /// <summary>
@@ -980,6 +1052,26 @@ public partial class ProjectDetailsPageViewModel : ObservableObject, IQueryAttri
         catch (Exception ex)
         {
             ErrorMessage = $"Error opening folder: {ex.Message}";
+        }
+    }
+
+    /// <summary>
+    /// Open a console (Windows Terminal, falling back to cmd) in a build
+    /// output folder shortcut of the Project info panel.
+    /// </summary>
+    [RelayCommand]
+    private void OpenConsole(string path)
+    {
+        try
+        {
+            if (!_windowsLauncher.TryOpenConsole(path))
+            {
+                ErrorMessage = $"Could not open a console in {path}.";
+            }
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = $"Error opening console: {ex.Message}";
         }
     }
 

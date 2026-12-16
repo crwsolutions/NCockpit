@@ -93,6 +93,13 @@ public static class MauiProgram
 		FolderAction.OpenFolderHandler = path =>
 		{
 #if WINDOWS
+			// Explorer silently falls back to its home location for a missing
+			// path; do nothing instead so a stale shortcut never misleads.
+			if (!System.IO.Directory.Exists(path))
+			{
+				return;
+			}
+
 			System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
 			{
 				FileName = "explorer.exe",
