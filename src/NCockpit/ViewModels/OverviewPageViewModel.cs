@@ -372,6 +372,27 @@ public partial class OverviewPageViewModel : ObservableObject
     }
 
     /// <summary>
+    /// Copy the selected project's folder path to the clipboard.
+    /// </summary>
+    [RelayCommand]
+    public void CopyFolderPath()
+    {
+        if (SelectedProject is null)
+        {
+            return;
+        }
+
+        try
+        {
+            Clipboard.SetTextAsync(SelectedProject.Project.FolderPath);
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = $"Error copying folder path: {ex.Message}";
+        }
+    }
+
+    /// <summary>
     /// Toggle the favorites-only filter.
     /// </summary>
     [RelayCommand]

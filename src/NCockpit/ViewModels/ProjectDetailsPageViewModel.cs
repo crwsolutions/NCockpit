@@ -1056,6 +1056,27 @@ public partial class ProjectDetailsPageViewModel : ObservableObject, IQueryAttri
     }
 
     /// <summary>
+    /// Copy the current project's folder path to the clipboard.
+    /// </summary>
+    [RelayCommand]
+    private void CopyFolderPath()
+    {
+        if (CurrentProject is null)
+        {
+            return;
+        }
+
+        try
+        {
+            Clipboard.SetTextAsync(CurrentProject.FolderPath);
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = $"Error copying folder path: {ex.Message}";
+        }
+    }
+
+    /// <summary>
     /// Open a console (Windows Terminal, falling back to cmd) in a build
     /// output folder shortcut of the Project info panel.
     /// </summary>

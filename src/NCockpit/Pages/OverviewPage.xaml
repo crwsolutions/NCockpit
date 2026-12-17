@@ -263,6 +263,7 @@
                                                 IsVisible="{Binding SelectedProject.IsFolderType}" />
                                 <cv:QuickAction Text="Open GitHub" ImageSource="github.png" Command="{Binding OpenGitHubCommand}"
                                                 IsVisible="{Binding SelectedProject.Project.GitRepoUrl, Converter={StaticResource IsStringNotNullOrEmptyConverter}}" />
+                                <cv:QuickAction Text="Copy path" Glyph="&#xf0c5;" GlyphColor="{StaticResource Navy}" Command="{Binding CopyFolderPathCommand}" />
                             </VerticalStackLayout>
                         </VerticalStackLayout>
                     </cv:SectionCard>

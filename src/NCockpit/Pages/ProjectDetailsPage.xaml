@@ -90,6 +90,10 @@
                             ImageSource="github.png"
                             Command="{Binding OpenGitHubCommand}"
                             IsVisible="{Binding CurrentProject.GitRepoUrl, Converter={StaticResource IsStringNotNullOrEmptyConverter}}" />
+            <cv:QuickAction Text="Copy path"
+                            Glyph="&#xf0c5;"
+                            GlyphColor="{StaticResource Navy}"
+                            Command="{Binding CopyFolderPathCommand}" />
         </HorizontalStackLayout>
 
         <!-- Tabs -->
