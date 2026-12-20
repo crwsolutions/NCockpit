@@ -15,7 +15,7 @@
         <Grid Grid.Row="0"
               BackgroundColor="{StaticResource SurfaceAlt}"
               Padding="24,16"
-              ColumnDefinitions="*,Auto,Auto,Auto"
+              ColumnDefinitions="*,Auto"
               ColumnSpacing="16">
             <VerticalStackLayout Grid.Column="0" Spacing="4">
                 <Label Text="{Binding Greeting}"
@@ -26,39 +26,8 @@
                        Style="{StaticResource MetaLabel}" />
             </VerticalStackLayout>
 
-            <!-- Search box -->
-            <SearchBar Grid.Column="1"
-                       WidthRequest="300"
-                       Text="{Binding SearchQuery, Mode=TwoWay}"
-                       Placeholder="Search projects..."
-                       FontSize="13"
-                       BackgroundColor="White"
-                       CancelButtonColor="{StaticResource TextMuted}"
-                       VerticalOptions="Center" />
-
-            <!-- Filter popup trigger with the active-criteria badge -->
-            <Grid Grid.Column="2" VerticalOptions="Center">
-                <cv:GlyphButton Glyph="&#xf0b0;"
-                                GlyphColor="{StaticResource Navy}"
-                                IconSize="16"
-                                VerticalOptions="Center"
-                                Command="{Binding OpenFilterPopupCommand, Mode=OneTime}" />
-                <Border Background="{StaticResource AccentBlue}"
-                        StrokeThickness="0"
-                        StrokeShape="RoundRectangle 9"
-                        Padding="5,1"
-                        HorizontalOptions="End"
-                        VerticalOptions="Start"
-                        IsVisible="{Binding FilterState.HasActiveFilters}">
-                    <Label Text="{Binding FilterState.ActiveFilterCount}"
-                           FontSize="10"
-                           FontAttributes="Bold"
-                           TextColor="White" />
-                </Border>
-            </Grid>
-
             <!-- Rescan button (same sync glyph as the refresh button on Project details) -->
-            <cv:ActionButton Grid.Column="3"
+            <cv:ActionButton Grid.Column="1"
                              Text="Rescan all"
                              Glyph="&#xf2f1;"
                              VerticalOptions="Center"
@@ -115,9 +84,46 @@
                         Stroke="{StaticResource Border}">
                 <ScrollView>
                     <VerticalStackLayout>
-                        <Label Text="Projects"
-                                Style="{StaticResource SectionTitle}"
-                                Padding="16,16,16,0" />
+                        <!-- List heading with the search box and filter trigger on the right -->
+                        <Grid Padding="16,16,16,0"
+                              ColumnDefinitions="*,Auto,Auto"
+                              ColumnSpacing="12">
+                            <Label Grid.Column="0"
+                                    Text="Projects"
+                                    Style="{StaticResource SectionTitle}"
+                                    VerticalOptions="Center" />
+
+                            <!-- Search box -->
+                            <SearchBar Grid.Column="1"
+                                       WidthRequest="260"
+                                       Text="{Binding SearchQuery, Mode=TwoWay}"
+                                       Placeholder="Search projects..."
+                                       FontSize="13"
+                                       BackgroundColor="{StaticResource SurfaceAlt}"
+                                       CancelButtonColor="{StaticResource TextMuted}"
+                                       VerticalOptions="Center" />
+
+                            <!-- Filter popup trigger with the active-criteria badge -->
+                            <Grid Grid.Column="2" VerticalOptions="Center">
+                                <cv:GlyphButton Glyph="&#xf0b0;"
+                                                GlyphColor="{StaticResource Navy}"
+                                                IconSize="16"
+                                                VerticalOptions="Center"
+                                                Command="{Binding OpenFilterPopupCommand, Mode=OneTime}" />
+                                <Border Background="{StaticResource AccentBlue}"
+                                        StrokeThickness="0"
+                                        StrokeShape="RoundRectangle 9"
+                                        Padding="5,1"
+                                        HorizontalOptions="End"
+                                        VerticalOptions="Start"
+                                        IsVisible="{Binding FilterState.HasActiveFilters}">
+                                    <Label Text="{Binding FilterState.ActiveFilterCount}"
+                                           FontSize="10"
+                                           FontAttributes="Bold"
+                                           TextColor="White" />
+                                </Border>
+                            </Grid>
+                        </Grid>
 
                         <CollectionView x:Name="ProjectListView"
                                         ItemsSource="{Binding Projects}"
