@@ -21,6 +21,8 @@ public partial class ProjectListItem : ObservableObject
         FolderPath = project.FolderPath;
         IsFavorite = project.IsFavorite;
         Initial = Name?.Length > 0 ? Name[0].ToString() : "?";
+        IconPath = project.IconPath;
+        IconForegroundPath = project.IconForegroundPath;
         LastOpenedDisplay = project.LastUsedUnix is { } lastOpened
             ? FormatRelativeTime(lastOpened)
             : "Never opened";
@@ -59,6 +61,26 @@ public partial class ProjectListItem : ObservableObject
     /// First letter of the project name, used for the colored icon box.
     /// </summary>
     public string? Initial { get; }
+
+    /// <summary>
+    /// Absolute path to the project's own icon background discovered during
+    /// scanning, or null when the project declares none. The row shows the
+    /// image when <see cref="HasIcon"/> is true and falls back to the initial
+    /// box otherwise. The image is composited and scaled at load time; no
+    /// thumbnail is generated.
+    /// </summary>
+    public string? IconPath { get; }
+
+    /// <summary>
+    /// Absolute path to the MAUI foreground glyph of the icon, composited
+    /// over <see cref="IconPath"/>, or null when the icon has no foreground.
+    /// </summary>
+    public string? IconForegroundPath { get; }
+
+    /// <summary>
+    /// Whether the project declares any icon artwork at all.
+    /// </summary>
+    public bool HasIcon => IconPath is { Length: > 0 } || IconForegroundPath is { Length: > 0 };
 
     [ObservableProperty]
     public partial string? LastOpenedDisplay { get; set; }

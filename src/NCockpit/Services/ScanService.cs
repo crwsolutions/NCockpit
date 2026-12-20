@@ -278,6 +278,8 @@ public class ScanService : IScanService
         string? orphanProjectsJson = null;
         long? solutionLastWriteUnix = null;
         string? favoriteSolution = null;
+        string? iconPath = null;
+        string? iconForegroundPath = null;
 
         if (isSolutionType)
         {
@@ -291,8 +293,11 @@ public class ScanService : IScanService
             var withProjects = DeserializeSolutionProjects(solutionProjectsJson);
 
             // Orphans: every project file in the repo that no solution references.
-            orphanProjectsJson = await ProjectMetadataDiscovery.DiscoverOrphanProjectsJsonAsync(
+            var orphanProjects = await ProjectMetadataDiscovery.DiscoverOrphanProjectsAsync(
                 repoRoot, withProjects, _skipPaths, cancellationToken);
+            orphanProjectsJson = orphanProjects.Count > 0
+                ? JsonSerializer.Serialize(orphanProjects)
+                : null;
 
             favoriteSolution = ResolveFavoriteSolution(
                 existing?.FavoriteSolutionPath,
@@ -303,6 +308,21 @@ public class ScanService : IScanService
                 existing?.SolutionPath);
 
             solutionLastWriteUnix = ProjectMetadataDiscovery.GetSolutionLastWriteUnix(favoriteSolution);
+
+            // The project's own icon: the first explicit icon declaration found
+            // in the project files, favorite project first.
+            var allProjects = withProjects
+                .SelectMany(w => w.Projects)
+                .Concat(orphanProjects)
+                .ToList();
+            var favoriteProject = ResolveFavoriteProject(
+                existing?.FavoriteProjectPath,
+                name,
+                System.IO.Path.GetFileNameWithoutExtension(favoriteSolution),
+                allProjects);
+            var icon = ProjectMetadataDiscovery.DiscoverIcon(allProjects, favoriteProject?.ProjectPath);
+            iconPath = icon?.Path;
+            iconForegroundPath = icon?.ForegroundPath;
         }
 
         return new Project
@@ -321,7 +341,9 @@ public class ScanService : IScanService
             // not overwritten on a re-scan); the smart guess stands in through
             // SolutionPath until the user picks one.
             FavoriteSolutionPath = null,
-            FavoriteProjectPath = null
+            FavoriteProjectPath = null,
+            IconPath = iconPath,
+            IconForegroundPath = iconForegroundPath
         };
     }
 
@@ -339,6 +361,9 @@ public class ScanService : IScanService
         var name = System.IO.Path.GetFileNameWithoutExtension(solution);
 
         var favoriteSolution = ResolveFavoriteSolution(null, name, solutions, withProjects, null, null);
+        var legacyProjects = withProjects.SelectMany(w => w.Projects).ToList();
+        var favoriteProject = ResolveFavoriteProject(null, name, null, legacyProjects);
+        var icon = ProjectMetadataDiscovery.DiscoverIcon(legacyProjects, favoriteProject?.ProjectPath);
 
         return new Project
         {
@@ -353,7 +378,9 @@ public class ScanService : IScanService
             OrphanProjectsJson = null,
             SolutionsJson = ProjectMetadataDiscovery.DiscoverSolutionsJson([solution]),
             FavoriteSolutionPath = null,
-            FavoriteProjectPath = null
+            FavoriteProjectPath = null,
+            IconPath = icon?.Path,
+            IconForegroundPath = icon?.ForegroundPath
         };
     }
 

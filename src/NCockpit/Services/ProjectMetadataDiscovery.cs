@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using System.Xml.Linq;
 using NCockpit.Models;
 
 namespace NCockpit.Services;
@@ -171,12 +172,11 @@ public static class ProjectMetadataDiscovery
 
     /// <summary>
     /// Discovers every project file under <paramref name="root"/> and returns
-    /// the ones not referenced by any solution as a JSON array of
-    /// <see cref="SolutionProject"/> ("orphans"), or null when there are none.
-    /// A file counts as referenced when its full path matches the full path of
-    /// a project of any of the given solutions.
+    /// the ones not referenced by any solution ("orphans"). A file counts as
+    /// referenced when its full path matches the full path of a project of any
+    /// of the given solutions.
     /// </summary>
-    public static async Task<string?> DiscoverOrphanProjectsJsonAsync(
+    public static async Task<List<SolutionProject>> DiscoverOrphanProjectsAsync(
         string root,
         IReadOnlyList<SolutionWithProjects> solutions,
         IEnumerable<string>? skipPaths = null,
@@ -185,7 +185,7 @@ public static class ProjectMetadataDiscovery
         var all = await SolutionFileParser.DiscoverProjectFilesAsync(root, skipPaths, cancellationToken);
         if (all.Count == 0)
         {
-            return null;
+            return [];
         }
 
         var referenced = solutions
@@ -194,8 +194,197 @@ public static class ProjectMetadataDiscovery
             .Where(p => p.Length > 0)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-        var orphans = all.Where(p => !referenced.Contains(p.ProjectPath)).ToList();
+        return all.Where(p => !referenced.Contains(p.ProjectPath)).ToList();
+    }
+
+    /// <summary>
+    /// Discovers every project file under <paramref name="root"/> and returns
+    /// the ones not referenced by any solution as a JSON array of
+    /// <see cref="SolutionProject"/> ("orphans"), or null when there are none.
+    /// </summary>
+    public static async Task<string?> DiscoverOrphanProjectsJsonAsync(
+        string root,
+        IReadOnlyList<SolutionWithProjects> solutions,
+        IEnumerable<string>? skipPaths = null,
+        CancellationToken cancellationToken = default)
+    {
+        var orphans = await DiscoverOrphanProjectsAsync(root, solutions, skipPaths, cancellationToken);
         return orphans.Count > 0 ? JsonSerializer.Serialize(orphans) : null;
+    }
+
+    /// <summary>
+    /// Image extensions an explicit icon declaration may point at.
+    /// </summary>
+    private static readonly string[] IconExtensions = [".png", ".ico", ".svg"];
+
+    /// <summary>
+    /// A discovered project icon: the primary image and, for a MAUI app icon
+    /// that declares one, the foreground artwork composited over it at display
+    /// time. Both are absolute paths that exist on disk.
+    /// </summary>
+    public sealed record DiscoveredIcon(string Path, string? ForegroundPath);
+
+    /// <summary>
+    /// Discovers the project's own icon (Layer 1: what the project declares
+    /// explicitly, no convention-based fallback). Each project file is read
+    /// for explicit icon references — packed package icon items and the
+    /// PackageIcon metadata first, then ApplicationIcon, then MAUI app icon
+    /// items — and the first candidate that resolves to an existing image is
+    /// returned. The favorite project is checked first. Resilient by design:
+    /// an unparseable or missing project file is skipped.
+    /// </summary>
+    public static DiscoveredIcon? DiscoverIcon(
+        IReadOnlyList<SolutionProject> projects,
+        string? favoriteProjectPath = null)
+    {
+        var ordered = projects
+            .OrderByDescending(p => favoriteProjectPath is { Length: > 0 }
+                && string.Equals(p.ProjectPath, favoriteProjectPath, StringComparison.OrdinalIgnoreCase))
+            .ToList();
+
+        foreach (var project in ordered)
+        {
+            var icon = TryDiscoverIconFromProjectFile(project.ProjectPath);
+            if (icon is not null)
+            {
+                return icon;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Reads one project file for explicit icon declarations and returns the
+    /// first candidate that resolves to an existing image, or null. Candidates
+    /// are collected in declaration priority order per file; a MAUI app icon
+    /// keeps its foreground alongside the background so the display can
+    /// composite the real icon.
+    /// </summary>
+    private static DiscoveredIcon? TryDiscoverIconFromProjectFile(string projectPath)
+    {
+        try
+        {
+            if (!File.Exists(projectPath))
+            {
+                return null;
+            }
+
+            var doc = XDocument.Load(projectPath);
+            var projectDir = Path.GetDirectoryName(projectPath)!;
+            var candidates = new List<(string? Path, string? Foreground)>();
+
+            foreach (var element in doc.Descendants())
+            {
+                var name = element.Name.LocalName;
+
+                // 1) NuGet package icons: image items packed into the package
+                //    and the PackageIcon metadata (both relative to the file).
+                if (string.Equals(name, "None", StringComparison.OrdinalIgnoreCase)
+                    && string.Equals(element.Attribute("Pack")?.Value, "true", StringComparison.OrdinalIgnoreCase))
+                {
+                    AddCandidate(candidates, element.Attribute("Include")?.Value, null);
+                }
+                else if (string.Equals(name, "PackageIcon", StringComparison.OrdinalIgnoreCase))
+                {
+                    AddCandidate(candidates, element.Value, null);
+                }
+                // 2) WinForms-style application icon.
+                else if (string.Equals(name, "ApplicationIcon", StringComparison.OrdinalIgnoreCase))
+                {
+                    AddCandidate(candidates, element.Value, null);
+                }
+                // 3) .NET MAUI app icon: the real icon is the foreground
+                //    artwork composited over the background; both are kept so
+                //    the display renders the composite instead of a plain
+                //    background square (or a bare glyph on a transparent one).
+                else if (string.Equals(name, "MauiIcon", StringComparison.OrdinalIgnoreCase))
+                {
+                    AddCandidate(candidates, element.Attribute("Include")?.Value, element.Attribute("ForegroundFile")?.Value);
+                }
+            }
+
+            foreach (var (candidate, foreground) in candidates)
+            {
+                var resolved = candidate is null ? null : ResolveIconPath(projectDir, candidate);
+                if (resolved is not null)
+                {
+                    var resolvedForeground = foreground is null ? null : ResolveIconPath(projectDir, foreground);
+                    return new DiscoveredIcon(resolved, resolvedForeground);
+                }
+
+                // A MAUI icon without a usable background falls back to its
+                // foreground alone.
+                if (foreground is not null)
+                {
+                    var resolvedForeground = ResolveIconPath(projectDir, foreground);
+                    if (resolvedForeground is not null)
+                    {
+                        return new DiscoveredIcon(resolvedForeground, null);
+                    }
+                }
+            }
+
+            return null;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private static void AddCandidate(List<(string? Path, string? Foreground)> candidates, string? path, string? foreground)
+    {
+        var normalizedPath = NormalizeIconPath(path);
+        var normalizedForeground = NormalizeIconPath(foreground);
+        if (normalizedPath is null && normalizedForeground is null)
+        {
+            return;
+        }
+
+        candidates.Add((normalizedPath, normalizedForeground));
+    }
+
+    private static string? NormalizeIconPath(string? candidate)
+    {
+        if (string.IsNullOrWhiteSpace(candidate)
+            || !IconExtensions.Contains(Path.GetExtension(candidate.Trim()), StringComparer.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        return candidate.Trim().Replace('\\', Path.DirectorySeparatorChar);
+    }
+
+    /// <summary>
+    /// Resolves a declared icon path relative to the project file's folder.
+    /// Returns the absolute path only when the file exists, has an image
+    /// extension, and does not live in a pruned noise folder.
+    /// </summary>
+    private static string? ResolveIconPath(string projectDir, string candidate)
+    {
+        try
+        {
+            var full = Path.GetFullPath(Path.Combine(projectDir, candidate));
+
+            // Skip candidates that resolve into a pruned noise folder
+            // (build output, restored packages, tooling state).
+            var relative = Path.GetRelativePath(projectDir, full);
+            var segments = relative.Split(Path.DirectorySeparatorChar);
+            for (int i = 0; i < segments.Length - 1; i++)
+            {
+                if (SkipDirectoryNames.Contains(segments[i], StringComparer.OrdinalIgnoreCase))
+                {
+                    return null;
+                }
+            }
+
+            return File.Exists(full) ? full : null;
+        }
+        catch
+        {
+            return null;
+        }
     }
 
     /// <summary>

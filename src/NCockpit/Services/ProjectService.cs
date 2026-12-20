@@ -148,6 +148,19 @@ public class ProjectService : IProjectService
         refreshed.FilesJson = ProjectMetadataDiscovery.DiscoverRootFilesJson(refreshed.FolderPath);
         refreshed.GitRepoUrl = ProjectMetadataDiscovery.GetGitRepoUrl(refreshed.FolderPath);
 
+        // The icon files are not copied; re-verify the stored paths still
+        // exist and clear them when they do not. The next scan re-discovers
+        // them. A missing foreground leaves the background icon intact.
+        if (refreshed.IconPath is { Length: > 0 } iconPath && !File.Exists(iconPath))
+        {
+            refreshed.IconPath = null;
+        }
+
+        if (refreshed.IconForegroundPath is { Length: > 0 } foregroundPath && !File.Exists(foregroundPath))
+        {
+            refreshed.IconForegroundPath = null;
+        }
+
         // The refresh does not change discovery state; keep the original
         // LastSeenUnix/ScanUnix so the project is not pruned by the next scan.
         await _repository.UpsertAsync(refreshed);
@@ -178,7 +191,9 @@ public class ProjectService : IProjectService
         SolutionsJson = source.SolutionsJson,
         SolutionLastUsedUnix = source.SolutionLastUsedUnix,
         FavoriteSolutionPath = source.FavoriteSolutionPath,
-        FavoriteProjectPath = source.FavoriteProjectPath
+        FavoriteProjectPath = source.FavoriteProjectPath,
+        IconPath = source.IconPath,
+        IconForegroundPath = source.IconForegroundPath
     };
 
     public async Task<string> SetFavoriteSolutionAsync(int projectId, string? solutionPath)

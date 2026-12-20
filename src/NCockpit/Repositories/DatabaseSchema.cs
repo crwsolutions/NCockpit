@@ -16,7 +16,7 @@ internal static class DatabaseSchema
     /// <c>if (userVersion &lt; N)</c> step for a schema change; never rewrite an
     /// existing step.
     /// </summary>
-    private const int CurrentUserVersion = 10;
+    private const int CurrentUserVersion = 12;
 
     private const string ProjectFoldersDdl = """
         CREATE TABLE IF NOT EXISTS ProjectFolders (
@@ -95,7 +95,9 @@ internal static class DatabaseSchema
             SolutionProjectsJson TEXT,
             OrphanProjectsJson TEXT,
             FavoriteSolutionPath TEXT,
-            FavoriteProjectPath TEXT
+            FavoriteProjectPath TEXT,
+            IconPath TEXT,
+            IconForegroundPath TEXT
         );
         """;
 
@@ -372,6 +374,24 @@ internal static class DatabaseSchema
             Execute(connection, RelatedProjectsDdl);
         }
 
+        if (userVersion < 11)
+        {
+            // IconPath: the absolute path of the project's own icon, detected
+            // from explicit icon declarations in its project files during the
+            // scan (null when the project declares none).
+            try { Execute(connection, "ALTER TABLE Projects ADD COLUMN IconPath TEXT"); }
+            catch (SqliteException ex) when (ex.Message.Contains("duplicate column name")) { }
+        }
+
+        if (userVersion < 12)
+        {
+            // IconForegroundPath: the foreground artwork of a MAUI app icon
+            // (MauiIcon's ForegroundFile), composited over IconPath at display
+            // time; null when the project declares no foreground.
+            try { Execute(connection, "ALTER TABLE Projects ADD COLUMN IconForegroundPath TEXT"); }
+            catch (SqliteException ex) when (ex.Message.Contains("duplicate column name")) { }
+        }
+
         Execute(connection, $"PRAGMA user_version = {CurrentUserVersion};");
     }
 
@@ -385,7 +405,8 @@ internal static class DatabaseSchema
         "LastSeenUnix", "ScanUnix", "CreatedAt", "IsFavorite", "LastUsedUnix",
         "SolutionLastWriteUnix", "FilesJson", "GitRepoUrl", "ProjectsJson",
         "SolutionsJson", "SolutionLastUsedUnix", "SolutionProjectsJson",
-        "OrphanProjectsJson", "FavoriteSolutionPath", "FavoriteProjectPath"
+        "OrphanProjectsJson", "FavoriteSolutionPath", "FavoriteProjectPath",
+        "IconPath", "IconForegroundPath"
     ];
 
     private static readonly string[] SupportingFolderColumns =

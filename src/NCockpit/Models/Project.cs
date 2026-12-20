@@ -137,6 +137,21 @@ public class Project
     public string? FavoriteSolutionPath { get; set; }
 
     /// <summary>
+    /// Absolute path to the project's own icon (an image file discovered from
+    /// explicit icon declarations in its project files during scanning), or
+    /// null when the project declares no icon. The file itself is not copied
+    /// or cached: the filesystem stays the source of truth.
+    /// </summary>
+    public string? IconPath { get; set; }
+
+    /// <summary>
+    /// Absolute path to the foreground artwork of a MAUI app icon
+    /// (MauiIcon's ForegroundFile), composited over <see cref="IconPath"/> at
+    /// display time, or null when the project declares no foreground.
+    /// </summary>
+    public string? IconForegroundPath { get; set; }
+
+    /// <summary>
     /// Full path to the user-chosen favorite project file, or null when none was
     /// chosen yet (the smart guess stands in). Kept across scans; re-guessed
     /// automatically when the file no longer exists.

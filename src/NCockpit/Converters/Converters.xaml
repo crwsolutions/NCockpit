@@ -16,6 +16,7 @@
     <converters:BoolToChevronGlyphConverter x:Key="BoolToChevronGlyphConverter" />
     <converters:IntToEmptyVisibilityConverter x:Key="IntToEmptyVisibilityConverter" />
     <converters:ProjectIconColorConverter x:Key="ProjectIconColorConverter" />
+    <converters:ProjectIconConverter x:Key="ProjectIconConverter" />
     <converters:SelectedToBackgroundColorConverter x:Key="SelectedToBackgroundColorConverter" />
     <toolkit:InvertedBoolConverter x:Key="InvertedBoolConverter" />
     <toolkit:IsNotNullConverter x:Key="IsNotNullConverter" />

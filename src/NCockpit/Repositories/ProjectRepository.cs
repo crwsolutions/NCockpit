@@ -93,7 +93,7 @@ public class ProjectRepository : IProjectRepository
                    IsFavorite, LastUsedUnix, SolutionLastWriteUnix, FilesJson, GitRepoUrl,
                    ProjectsJson, SolutionsJson, SolutionLastUsedUnix,
                    SolutionProjectsJson, OrphanProjectsJson,
-                   FavoriteSolutionPath, FavoriteProjectPath
+                   FavoriteSolutionPath, FavoriteProjectPath, IconPath, IconForegroundPath
             FROM Projects
             ORDER BY LastUsedUnix IS NULL, COALESCE(LastUsedUnix, 0) DESC,
                      SolutionLastWriteUnix IS NULL, COALESCE(SolutionLastWriteUnix, 0) DESC,
@@ -109,8 +109,8 @@ public class ProjectRepository : IProjectRepository
         await connection.OpenAsync();
 
         const string sql = """
-            INSERT INTO Projects (Name, Type, SolutionPath, FolderPath, FolderId, LastSeenUnix, ScanUnix, CreatedAt, SolutionLastWriteUnix, FilesJson, GitRepoUrl, SolutionsJson, SolutionLastUsedUnix, SolutionProjectsJson, OrphanProjectsJson, FavoriteSolutionPath, FavoriteProjectPath)
-            VALUES (@Name, @Type, @SolutionPath, @FolderPath, @FolderId, @LastSeenUnix, @ScanUnix, @CreatedAt, @SolutionLastWriteUnix, @FilesJson, @GitRepoUrl, @SolutionsJson, @SolutionLastUsedUnix, @SolutionProjectsJson, @OrphanProjectsJson, @FavoriteSolutionPath, @FavoriteProjectPath)
+            INSERT INTO Projects (Name, Type, SolutionPath, FolderPath, FolderId, LastSeenUnix, ScanUnix, CreatedAt, SolutionLastWriteUnix, FilesJson, GitRepoUrl, SolutionsJson, SolutionLastUsedUnix, SolutionProjectsJson, OrphanProjectsJson, FavoriteSolutionPath, FavoriteProjectPath, IconPath, IconForegroundPath)
+            VALUES (@Name, @Type, @SolutionPath, @FolderPath, @FolderId, @LastSeenUnix, @ScanUnix, @CreatedAt, @SolutionLastWriteUnix, @FilesJson, @GitRepoUrl, @SolutionsJson, @SolutionLastUsedUnix, @SolutionProjectsJson, @OrphanProjectsJson, @FavoriteSolutionPath, @FavoriteProjectPath, @IconPath, @IconForegroundPath)
             ON CONFLICT (FolderPath) DO UPDATE SET
                 Name = excluded.Name,
                 Type = excluded.Type,
@@ -126,7 +126,9 @@ public class ProjectRepository : IProjectRepository
                 SolutionProjectsJson = excluded.SolutionProjectsJson,
                 OrphanProjectsJson = excluded.OrphanProjectsJson,
                 FavoriteSolutionPath = COALESCE(Projects.FavoriteSolutionPath, excluded.FavoriteSolutionPath),
-                FavoriteProjectPath = COALESCE(Projects.FavoriteProjectPath, excluded.FavoriteProjectPath)
+                FavoriteProjectPath = COALESCE(Projects.FavoriteProjectPath, excluded.FavoriteProjectPath),
+                IconPath = excluded.IconPath,
+                IconForegroundPath = excluded.IconForegroundPath
             RETURNING Id;
             """;
 
@@ -148,7 +150,9 @@ public class ProjectRepository : IProjectRepository
             project.SolutionProjectsJson,
             project.OrphanProjectsJson,
             project.FavoriteSolutionPath,
-            project.FavoriteProjectPath
+            project.FavoriteProjectPath,
+            project.IconPath,
+            project.IconForegroundPath
         };
 
         // The id must come from RETURNING: last_insert_rowid() is not updated

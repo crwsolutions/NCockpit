@@ -36,12 +36,12 @@
                        CancelButtonColor="{StaticResource TextMuted}"
                        VerticalOptions="Center" />
 
-            <!-- Rescan button -->
-            <Button Grid.Column="2"
-                    Text="Rescan all"
-                    Style="{StaticResource PrimaryButton}"
-                    VerticalOptions="Center"
-                    Command="{Binding RescanAllCommand, Mode=OneTime}" />
+            <!-- Rescan button (same sync glyph as the refresh button on Project details) -->
+            <cv:ActionButton Grid.Column="2"
+                             Text="Rescan all"
+                             Glyph="&#xf2f1;"
+                             VerticalOptions="Center"
+                             Command="{Binding RescanAllCommand, Mode=OneTime}" />
         </Grid>
 
         <!-- Summary Cards -->
@@ -132,20 +132,26 @@
                                                     Command="{Binding Source={x:Reference Page}, Path=BindingContext.ToggleFavoriteCommand, Mode=OneTime}"
                                                     CommandParameter="{Binding .}" />
 
-                                            <!-- Icon box -->
-                                            <Border Grid.Column="1"
-                                                    WidthRequest="36"
-                                                    HeightRequest="36"
-                                                    Padding="6"
-                                                    Background="{Binding Name, Converter={StaticResource ProjectIconColorConverter}}"
-                                                    StrokeShape="RoundRectangle 8">
-                                                <Label Text="{Binding Initial}"
-                                                        FontSize="16"
-                                                        FontAttributes="Bold"
-                                                        TextColor="White"
-                                                        HorizontalOptions="Center"
-                                                        VerticalOptions="Center" />
-                                            </Border>
+                                            <!-- Icon: the project's own icon when the scan found one,
+                                                 otherwise the colored initial box -->
+                                            <Grid Grid.Column="1"
+                                                  WidthRequest="40"
+                                                  HeightRequest="40">
+                                                <Border Background="{Binding Name, Converter={StaticResource ProjectIconColorConverter}}"
+                                                        StrokeShape="RoundRectangle 8"
+                                                        Padding="6"
+                                                        IsVisible="{Binding HasIcon, Converter={StaticResource InverseBoolToVisibilityConverter}}">
+                                                    <Label Text="{Binding Initial}"
+                                                            FontSize="16"
+                                                            FontAttributes="Bold"
+                                                            TextColor="White"
+                                                            HorizontalOptions="Center"
+                                                            VerticalOptions="Center" />
+                                                </Border>
+                                                <Image Source="{Binding Converter={StaticResource ProjectIconConverter}}"
+                                                       Aspect="AspectFit"
+                                                       IsVisible="{Binding HasIcon}" />
+                                            </Grid>
 
                                             <!-- Name, path, then the type and target-framework badges of the favorite project file -->
                                             <VerticalStackLayout Grid.Column="2" Spacing="4">
