@@ -15,7 +15,7 @@
         <Grid Grid.Row="0" Background="{StaticResource SurfaceAlt}"
               
               Padding="24,16"
-              ColumnDefinitions="Auto,*,Auto"
+              ColumnDefinitions="Auto,Auto,*,Auto"
               ColumnSpacing="12">
             <!-- Back button -->
             <cv:GlyphButton Grid.Column="0"
@@ -26,8 +26,18 @@
                             VerticalOptions="Center"
                             Command="{Binding BackCommand}" />
 
+            <!-- Project icon: the project's own icon when the scan found one,
+                 same slot and mask as the overview rows -->
+            <Image Grid.Column="1"
+                   Source="{Binding CurrentProject, Converter={StaticResource ProjectIconConverter}}"
+                   WidthRequest="40"
+                   HeightRequest="40"
+                   Aspect="AspectFit"
+                   VerticalOptions="Center"
+                   IsVisible="{Binding CurrentProject.HasIcon}" />
+
             <!-- Title + status -->
-            <VerticalStackLayout Grid.Column="1" Spacing="4">
+            <VerticalStackLayout Grid.Column="2" Spacing="4">
                 <Grid ColumnDefinitions="Auto,*">
                     <Button Grid.Column="0"
                             Text="{Binding IsFavorite, Converter={StaticResource BoolToStarGlyphConverter}}"
@@ -55,7 +65,7 @@
             </VerticalStackLayout>
 
             <!-- Last updated + Refresh button -->
-            <HorizontalStackLayout Grid.Column="2" Spacing="12" VerticalOptions="Center">
+            <HorizontalStackLayout Grid.Column="3" Spacing="12" VerticalOptions="Center">
                 <Label Text="{Binding LastRefreshedDisplay}"
                        Style="{StaticResource HintLabel}"
                        VerticalOptions="Center" />

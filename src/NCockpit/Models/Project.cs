@@ -152,6 +152,11 @@ public class Project
     public string? IconForegroundPath { get; set; }
 
     /// <summary>
+    /// Whether the project declares any icon artwork (background or foreground).
+    /// </summary>
+    public bool HasIcon => IconPath is { Length: > 0 } || IconForegroundPath is { Length: > 0 };
+
+    /// <summary>
     /// Full path to the user-chosen favorite project file, or null when none was
     /// chosen yet (the smart guess stands in). Kept across scans; re-guessed
     /// automatically when the file no longer exists.

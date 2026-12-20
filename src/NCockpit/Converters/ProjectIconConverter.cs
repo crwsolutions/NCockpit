@@ -1,4 +1,5 @@
 using System.Globalization;
+using NCockpit.Models;
 using NCockpit.ViewModels;
 using SkiaSharp;
 using Svg.Skia;
@@ -7,11 +8,13 @@ namespace NCockpit.Converters;
 
 /// <summary>
 /// Composites a project's declared icon into the single rounded-square
-/// <see cref="ImageSource"/> of a 40 DIP list slot: the background image with
-/// the optional MAUI foreground glyph drawn over it, masked to rounded
-/// corners. PNG and SVG are rasterized in memory at load time (the Windows
-/// image pipeline has no SVG decoder); nothing is written to disk. ICO paths
-/// pass through untouched, since SkiaSharp has no ICO decoder.
+/// <see cref="ImageSource"/> of a 40 DIP slot: the background image with the
+/// optional MAUI foreground glyph drawn over it, masked to rounded corners.
+/// Accepts a <see cref="ProjectListItem"/> (overview rows) or a
+/// <see cref="Project"/> (details header). PNG and SVG are rasterized in
+/// memory at load time (the Windows image pipeline has no SVG decoder);
+/// nothing is written to disk. ICO paths pass through untouched, since
+/// SkiaSharp has no ICO decoder.
 /// </summary>
 public class ProjectIconConverter : IValueConverter
 {
@@ -23,13 +26,12 @@ public class ProjectIconConverter : IValueConverter
 
     public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
     {
-        if (value is not ProjectListItem item)
+        var (background, foreground) = value switch
         {
-            return null!;
-        }
-
-        var background = NullIfEmpty(item.IconPath);
-        var foreground = NullIfEmpty(item.IconForegroundPath);
+            ProjectListItem item => (NullIfEmpty(item.IconPath), NullIfEmpty(item.IconForegroundPath)),
+            Project project => (NullIfEmpty(project.IconPath), NullIfEmpty(project.IconForegroundPath)),
+            _ => (null, null)
+        };
         if (background is null && foreground is null)
         {
             return null!;
