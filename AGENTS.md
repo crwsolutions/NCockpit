@@ -156,7 +156,7 @@ dotnet build --framework net11.0-windows10.0.19041.0   # Target the Windows TFM 
 Follow the visual direction from the mockup (see `docs/prototype.png` and `initial.md`) — a polished, compact, information-dense developer tool, not a generic admin dashboard:
 - Dark navy left navigation/flyout (`#1a2744`) with white text and FontAwesome6 glyphs.
 - Light main content area (`#f5f5f5`) with white cards, subtle borders (`#e0e0e0`), and rounded corners.
-- Section headers in navy; primary accent in teal (`#0d7377`); errors in red (`#d32f2f`).
+- Section headers in navy; primary accent in deep indigo (`#181826`); errors in red (`#d32f2f`).
 - Compact, scannable sections/cards rather than one large form; clear clickable actions.
 - Fonts: OpenSans (Regular/Semibold) for text, `FontAwesomeSolid` for icons (both registered in `MauiProgram.cs`).
 

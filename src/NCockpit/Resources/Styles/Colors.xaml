@@ -7,7 +7,9 @@
 
     <!-- Brand -->
     <Color x:Key="Navy">#1A2744</Color>
-    <Color x:Key="Accent">#0D7377</Color>
+    <Color x:Key="NavyHover">#233457</Color>
+    <Color x:Key="Accent">#181826</Color>
+    <Color x:Key="AccentHover">#242439</Color>
     <Color x:Key="AccentBlue">#3B82F6</Color>
 
     <!-- Text on light surfaces -->

@@ -59,13 +59,11 @@
                 <Label Text="{Binding LastRefreshedDisplay}"
                        Style="{StaticResource HintLabel}"
                        VerticalOptions="Center" />
-                <cv:GlyphButton Glyph="&#xf2f1;"
-                                GlyphColor="{StaticResource AccentBlue}"
-                                IconSize="18"
-                                ButtonPadding="8"
-                                VerticalOptions="Center"
-                                Command="{Binding RefreshProjectCommand}"
-                                CanExecute="{Binding IsRefreshing, Converter={StaticResource InvertedBoolConverter}}" />
+                <cv:ActionButton Text="Scan"
+                                 Glyph="&#xf2f1;"
+                                 VerticalOptions="Center"
+                                 Command="{Binding RefreshProjectCommand}"
+                                 CanExecute="{Binding IsRefreshing, Converter={StaticResource InvertedBoolConverter}}" />
             </HorizontalStackLayout>
         </Grid>
 

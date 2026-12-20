@@ -8,9 +8,6 @@
     <converters:TitleToGlyphConverter x:Key="TitleToGlyphConverter" />
     <converters:StringToVisibilityConverter x:Key="StringToVisibilityConverter" />
     <converters:InverseBoolToVisibilityConverter x:Key="InverseBoolToVisibilityConverter" />
-    <converters:BoolToColorConverter x:Key="BoolToColorConverter" />
-    <converters:InverseBoolToColorConverter x:Key="InverseBoolToColorConverter" />
-    <converters:StringToColorConverter x:Key="StringToColorConverter" />
     <converters:BoolToStarGlyphConverter x:Key="BoolToStarGlyphConverter" />
     <converters:BoolToFavoriteColorConverter x:Key="BoolToFavoriteColorConverter" />
     <converters:BoolToChevronGlyphConverter x:Key="BoolToChevronGlyphConverter" />
