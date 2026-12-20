@@ -94,7 +94,8 @@
                                     VerticalOptions="Center" />
 
                             <!-- Search box -->
-                            <SearchBar Grid.Column="1"
+                            <SearchBar x:Name="ProjectSearchBar"
+                                       Grid.Column="1"
                                        WidthRequest="260"
                                        Text="{Binding SearchQuery, Mode=TwoWay}"
                                        Placeholder="Search projects..."
