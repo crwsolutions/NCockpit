@@ -57,6 +57,8 @@ public static class MauiProgram
 		builder.Services.AddSingleton<FoldersPageViewModel>();
 		builder.Services.AddSingleton<OverviewPageViewModel>();
 		builder.Services.AddTransient<ProjectDetailsPageViewModel>();
+		// Filter criteria shared between the overview page and its filter popup
+		builder.Services.AddSingleton<OverviewFilterState>();
 		// Register Popups
 		builder.Services.AddTransient<AddFolderPopupViewModel>();
 		builder.Services.AddTransientPopup<AddFolderPopup, AddFolderPopupViewModel>();
@@ -69,6 +71,8 @@ public static class MauiProgram
 		builder.Services.AddTransientPopup<AddRelatedProjectPopup, AddRelatedProjectPopupViewModel>();
 		builder.Services.AddTransient<ViewFilePopupViewModel>();
 		builder.Services.AddTransientPopup<ViewFilePopup, ViewFilePopupViewModel>();
+		builder.Services.AddTransient<FilterPopupViewModel>();
+		builder.Services.AddTransientPopup<FilterPopup, FilterPopupViewModel>();
 
 #if DEBUG
 		builder.Logging.AddDebug();

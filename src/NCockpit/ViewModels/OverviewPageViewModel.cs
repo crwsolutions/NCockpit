@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using CommunityToolkit.Maui;
 using CommunityToolkit.Maui.Extensions;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -22,6 +23,7 @@ public partial class OverviewPageViewModel : ObservableObject
     private readonly IScanService _scanService;
     private readonly IPopupService _popupService;
     private readonly ScanPopupViewModel _scanPopupViewModel;
+    private readonly OverviewFilterState _filterState;
     private CancellationTokenSource? _scanCts;
 
     /// <summary>
@@ -69,8 +71,17 @@ public partial class OverviewPageViewModel : ObservableObject
     [ObservableProperty]
     public partial string? ErrorMessage { get; set; }
 
+    /// <summary>
+    /// Shown when no project has ever been scanned (the empty library state).
+    /// </summary>
     [ObservableProperty]
-    public partial bool ShowFavoritesOnly { get; set; }
+    public partial bool ShowNoProjectsState { get; set; }
+
+    /// <summary>
+    /// Shown when projects exist but the search or filters exclude every one.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool ShowNoMatchesState { get; set; }
 
     /// <summary>
     /// Most recently opened projects for the Recent Activity sidebar.
@@ -78,18 +89,29 @@ public partial class OverviewPageViewModel : ObservableObject
     [ObservableProperty]
     public partial List<ProjectListItem> RecentActivity { get; set; } = [];
 
+    /// <summary>
+    /// The filter criteria shared with the filter popup, exposed so the header
+    /// badge can bind the active-criteria count and its visibility.
+    /// </summary>
+    public OverviewFilterState FilterState => _filterState;
+
     public OverviewPageViewModel(
         IProjectService projectService,
         IWindowsLauncher windowsLauncher,
         IScanService scanService,
         IPopupService popupService,
-        ScanPopupViewModel scanPopupViewModel)
+        ScanPopupViewModel scanPopupViewModel,
+        OverviewFilterState filterState)
     {
         _projectService = projectService;
         _windowsLauncher = windowsLauncher;
         _scanService = scanService;
         _popupService = popupService;
         _scanPopupViewModel = scanPopupViewModel;
+        _filterState = filterState;
+
+        // The filter popup edits the shared state live; re-filter on change.
+        _filterState.PropertyChanged += OnFilterStateChanged;
 
         Greeting = BuildGreeting();
     }
@@ -97,6 +119,14 @@ public partial class OverviewPageViewModel : ObservableObject
     partial void OnSearchQueryChanged(string value)
     {
         ApplySearchFilter(value);
+    }
+
+    private void OnFilterStateChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(OverviewFilterState.FavoritesOnly) or nameof(OverviewFilterState.ActiveFilterCount))
+        {
+            ApplySearchFilter(SearchQuery);
+        }
     }
 
     /// <summary>
@@ -140,7 +170,7 @@ public partial class OverviewPageViewModel : ObservableObject
 
             var models = await _projectService.GetProjectsAsync();
             _allProjects = models.Select(ProjectListItem.Create).ToList();
-            ApplySearchFilter(SearchQuery);
+            BuildFacets();
 
             TotalProjects = _allProjects.Count;
             FavoriteCount = _allProjects.Count(p => p.IsFavorite);
@@ -148,6 +178,9 @@ public partial class OverviewPageViewModel : ObservableObject
 
             // Most recently opened projects for the sidebar
             RecentActivity = _allProjects.Take(5).ToList();
+
+            // Filter last: the empty-state flags read TotalProjects.
+            ApplySearchFilter(SearchQuery);
         }
         catch (Exception ex)
         {
@@ -198,6 +231,9 @@ public partial class OverviewPageViewModel : ObservableObject
             item.IsFavorite = newValue;
             item.Project.IsFavorite = newValue;
             FavoriteCount = _allProjects.Count(p => p.IsFavorite);
+
+            // Keep the visible list in sync when the favorites filter is on.
+            ApplySearchFilter(SearchQuery);
         }
         catch (Exception ex)
         {
@@ -393,26 +429,51 @@ public partial class OverviewPageViewModel : ObservableObject
     }
 
     /// <summary>
-    /// Toggle the favorites-only filter.
+    /// Show the filter popup. It edits the shared filter state live, so the
+    /// list updates with every checkbox change and needs no apply step.
     /// </summary>
     [RelayCommand]
-    public void ToggleFavoritesFilter()
+    private void OpenFilterPopup()
     {
-        ShowFavoritesOnly = !ShowFavoritesOnly;
-        ApplySearchFilter(SearchQuery);
+        _popupService.ShowPopup<FilterPopup>(Shell.Current);
     }
 
     /// <summary>
-    /// Apply the search and favorites filters to the project list.
+    /// Clear all filter criteria (used by the reset action in the popup and
+    /// the empty-state shortcut).
+    /// </summary>
+    [RelayCommand]
+    private void ClearFilters() => _filterState.Reset();
+
+    /// <summary>
+    /// Derive the filter facets (app types and .NET versions) from the loaded
+    /// projects and hand them to the shared filter state.
+    /// </summary>
+    private void BuildFacets()
+    {
+        var appTypes = _allProjects
+            .SelectMany(p => p.AppTypes)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(t => t, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        var dotNetVersions = _allProjects
+            .SelectMany(p => p.DotNetVersions)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(v => int.TryParse(v.AsSpan(3), out var major) ? major : int.MaxValue)
+            .ThenBy(v => v, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        _filterState.SetFacets(appTypes, dotNetVersions);
+    }
+
+    /// <summary>
+    /// Apply the search and the shared filter criteria to the project list and
+    /// refresh the empty-state flags.
     /// </summary>
     private void ApplySearchFilter(string query)
     {
-        IEnumerable<ProjectListItem> filtered = _allProjects;
-
-        if (ShowFavoritesOnly)
-        {
-            filtered = filtered.Where(p => p.IsFavorite);
-        }
+        IEnumerable<ProjectListItem> filtered = _allProjects.Where(_filterState.MatchesFilters);
 
         if (!string.IsNullOrWhiteSpace(query))
         {
@@ -422,6 +483,8 @@ public partial class OverviewPageViewModel : ObservableObject
         }
 
         Projects = filtered.ToList();
+        ShowNoProjectsState = TotalProjects == 0;
+        ShowNoMatchesState = Projects.Count == 0 && TotalProjects > 0;
     }
 
     /// <summary>

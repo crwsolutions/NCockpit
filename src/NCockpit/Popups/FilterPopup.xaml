@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<toolkit:Popup xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+               xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+               xmlns:toolkit="http://schemas.microsoft.com/dotnet/2022/maui/toolkit"
+               xmlns:vms="clr-namespace:NCockpit.ViewModels"
+               xmlns:vm="clr-namespace:NCockpit.ViewModels.Popups"
+               x:Class="NCockpit.Popups.FilterPopup"
+               x:DataType="vm:FilterPopupViewModel"
+               Padding="0"
+               WidthRequest="340"
+               BackgroundColor="White"
+               CanBeDismissedByTappingOutsideOfPopup="False">
+
+    <VerticalStackLayout Spacing="0">
+        <!-- Header -->
+        <Grid BackgroundColor="{StaticResource Navy}" Padding="20,16" ColumnDefinitions="*,Auto">
+            <Label Grid.Column="0"
+                   Text="Filter Projects"
+                   Style="{StaticResource PopupHeader}"
+                   VerticalOptions="Center" />
+
+            <Button Grid.Column="1"
+                    Text="✕"
+                    Style="{StaticResource IconButton}"
+                    WidthRequest="40"
+                    HeightRequest="40"
+                    CornerRadius="0"
+                    TextColor="{StaticResource HeaderMuted}"
+                    Command="{Binding CloseCommand}"
+                    VerticalOptions="Center" />
+        </Grid>
+
+        <!-- Content: live criteria; every change filters the list at once -->
+        <ScrollView>
+            <VerticalStackLayout Padding="20" Spacing="16">
+
+                <!-- Favorites -->
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                    <CheckBox Grid.Column="0"
+                              IsChecked="{Binding Filter.FavoritesOnly, Mode=TwoWay}"
+                              VerticalOptions="Center" />
+                    <Label Grid.Column="1"
+                           Text="Favorites only"
+                           FontSize="13"
+                           VerticalOptions="Center" />
+                </Grid>
+
+                <!-- App types (hidden when the scan found no project files) -->
+                <VerticalStackLayout Spacing="6"
+                                     IsVisible="{Binding HasAppTypes}">
+                    <Label Text="App type" Style="{StaticResource FieldLabel}" />
+                    <Label Text="Nothing selected shows all" FontSize="11" TextColor="{StaticResource TextMuted}" />
+                    <VerticalStackLayout Spacing="4" BindableLayout.ItemsSource="{Binding Filter.AppTypeOptions}">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="vms:FilterOption">
+                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                                    <CheckBox Grid.Column="0"
+                                              IsChecked="{Binding IsSelected, Mode=TwoWay}"
+                                              VerticalOptions="Center" />
+                                    <Label Grid.Column="1"
+                                           Text="{Binding Label}"
+                                           FontSize="13"
+                                           VerticalOptions="Center" />
+                                </Grid>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
+                </VerticalStackLayout>
+
+                <!-- .NET versions (hidden when no project file names one) -->
+                <VerticalStackLayout Spacing="6"
+                                     IsVisible="{Binding HasDotNetVersions}">
+                    <Label Text=".NET version" Style="{StaticResource FieldLabel}" />
+                    <Label Text="Nothing selected shows all" FontSize="11" TextColor="{StaticResource TextMuted}" />
+                    <VerticalStackLayout Spacing="4" BindableLayout.ItemsSource="{Binding Filter.DotNetVersionOptions}">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="vms:FilterOption">
+                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                                    <CheckBox Grid.Column="0"
+                                              IsChecked="{Binding IsSelected, Mode=TwoWay}"
+                                              VerticalOptions="Center" />
+                                    <Label Grid.Column="1"
+                                           Text="{Binding Label}"
+                                           FontSize="13"
+                                           VerticalOptions="Center" />
+                                </Grid>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
+                </VerticalStackLayout>
+
+            </VerticalStackLayout>
+        </ScrollView>
+
+        <!-- Footer Buttons -->
+        <Grid BackgroundColor="{StaticResource Surface}" Padding="20" ColumnDefinitions="*,*" ColumnSpacing="12">
+            <Button Grid.Column="0"
+                    Text="Reset"
+                    Style="{StaticResource SecondaryButton}"
+                    FontSize="12"
+                    IsEnabled="{Binding Filter.HasActiveFilters}"
+                    Command="{Binding ResetCommand}" />
+
+            <Button Grid.Column="1"
+                    Text="Done"
+                    Style="{StaticResource PrimaryButton}"
+                    FontSize="12"
+                    Command="{Binding CloseCommand}" />
+        </Grid>
+    </VerticalStackLayout>
+
+</toolkit:Popup>

@@ -22,16 +22,18 @@ public class BoolToStarGlyphConverter : IValueConverter
 }
 
 /// <summary>
-/// Colors a favorite star: amber when favorited, a muted gray otherwise so the
-/// state change is clearly visible on the light page background. Both colors come
-/// from the app palette (IconAmber, TextMuted) so the star stays in sync with the
-/// SummaryCard favorites icon.
+/// Colors a favorite star: bright amber when favorited (in sync with the
+/// SummaryCard favorites icon) and a dim light gray otherwise — the same dim
+/// color GlyphButton uses for disabled glyphs — so the two states are
+/// instantly distinguishable on the light row background.
 /// </summary>
 public class BoolToFavoriteColorConverter : IValueConverter
 {
+    private static readonly Color InactiveColor = Color.FromArgb("#d1d5db");
+
     public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
     {
-        return value is true ? GetResourceColor("IconAmber") : GetResourceColor("TextMuted");
+        return value is true ? GetResourceColor("IconAmber") : InactiveColor;
     }
 
     private static Color GetResourceColor(string key)

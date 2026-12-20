@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using CommunityToolkit.Mvvm.ComponentModel;
 using NCockpit.Models;
 using NCockpit.Services;
@@ -31,8 +32,16 @@ public partial class ProjectListItem : ObservableObject
         IdeActionText = project.Type == ProjectType.Folder
             ? "Open in VS Code"
             : "Open in Visual Studio";
-        _favoriteProjectFile = ResolveFavoriteProject(project);
+
+        var projectFiles = DeserializeSolutionProjects(project.SolutionProjectsJson)
+            .SelectMany(w => w.Projects)
+            .Concat(DeserializeOrphanProjects(project.OrphanProjectsJson))
+            .ToList();
+
+        _favoriteProjectFile = ResolveFavoriteProject(project, projectFiles);
         Badges = BuildBadges(_favoriteProjectFile);
+        AppTypes = BuildFacetValues(projectFiles.Select(f => f.Type));
+        DotNetVersions = BuildDotNetVersions(projectFiles);
     }
 
     /// <summary>
@@ -116,6 +125,20 @@ public partial class ProjectListItem : ObservableObject
     [ObservableProperty]
     public partial List<ProjectBadge> Badges { get; set; } = [];
 
+    /// <summary>
+    /// Distinct app type labels ("Console app", ".NET MAUI app", …) of every
+    /// project file the scan found in this project, as overview filter facets.
+    /// Empty when the scan found no project files.
+    /// </summary>
+    public IReadOnlySet<string> AppTypes { get; }
+
+    /// <summary>
+    /// Distinct target framework majors ("net8", "net9", …) of every project
+    /// file the scan found in this project, as overview filter facets. Empty
+    /// when no project file names a .NET target framework.
+    /// </summary>
+    public IReadOnlySet<string> DotNetVersions { get; }
+
     private static List<ProjectBadge> BuildBadges(SolutionProject? favorite)
     {
         var badges = new List<ProjectBadge>();
@@ -162,13 +185,8 @@ public partial class ProjectListItem : ObservableObject
     /// it is stored and still found, otherwise the same smart guess the
     /// details page uses (name match first, then an entry-point project).
     /// </summary>
-    private static SolutionProject? ResolveFavoriteProject(Project project)
+    private static SolutionProject? ResolveFavoriteProject(Project project, List<SolutionProject> projects)
     {
-        var projects = DeserializeSolutionProjects(project.SolutionProjectsJson)
-            .SelectMany(w => w.Projects)
-            .Concat(DeserializeOrphanProjects(project.OrphanProjectsJson))
-            .ToList();
-
         if (projects.Count == 0)
         {
             return null;
@@ -199,6 +217,51 @@ public partial class ProjectListItem : ObservableObject
             && (string.Equals(p.Name, name, StringComparison.OrdinalIgnoreCase)
                 || string.Equals(System.IO.Path.GetFileNameWithoutExtension(p.ProjectPath), name, StringComparison.OrdinalIgnoreCase));
     }
+
+    private static IReadOnlySet<string> BuildFacetValues(IEnumerable<string?> values)
+    {
+        var facet = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var value in values)
+        {
+            if (value is { Length: > 0 } text)
+            {
+                facet.Add(text);
+            }
+        }
+
+        return facet;
+    }
+
+    /// <summary>
+    /// Extract the "netX" major of every target framework token ("net8.0",
+    /// "net9.0-android34.0", …) across all project files, so the filter offers
+    /// "net8", "net9", … instead of full framework monikers.
+    /// </summary>
+    private static IReadOnlySet<string> BuildDotNetVersions(IEnumerable<SolutionProject> projectFiles)
+    {
+        var versions = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var file in projectFiles)
+        {
+            if (file.TargetFrameworks is not { Length: > 0 } frameworks)
+            {
+                continue;
+            }
+
+            foreach (var framework in frameworks.Split(','))
+            {
+                var match = DotNetMajorRegex().Match(framework);
+                if (match.Success)
+                {
+                    versions.Add($"net{match.Groups[1].Value}");
+                }
+            }
+        }
+
+        return versions;
+    }
+
+    [GeneratedRegex(@"^\s*net(\d+)", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase, matchTimeoutMilliseconds: 500)]
+    private static partial Regex DotNetMajorRegex();
 
     private static List<SolutionWithProjects> DeserializeSolutionProjects(string? json)
     {

@@ -15,7 +15,7 @@
         <Grid Grid.Row="0"
               BackgroundColor="{StaticResource SurfaceAlt}"
               Padding="24,16"
-              ColumnDefinitions="*,Auto,Auto"
+              ColumnDefinitions="*,Auto,Auto,Auto"
               ColumnSpacing="16">
             <VerticalStackLayout Grid.Column="0" Spacing="4">
                 <Label Text="{Binding Greeting}"
@@ -36,8 +36,29 @@
                        CancelButtonColor="{StaticResource TextMuted}"
                        VerticalOptions="Center" />
 
+            <!-- Filter popup trigger with the active-criteria badge -->
+            <Grid Grid.Column="2" VerticalOptions="Center">
+                <cv:GlyphButton Glyph="&#xf0b0;"
+                                GlyphColor="{StaticResource Navy}"
+                                IconSize="16"
+                                VerticalOptions="Center"
+                                Command="{Binding OpenFilterPopupCommand, Mode=OneTime}" />
+                <Border Background="{StaticResource AccentBlue}"
+                        StrokeThickness="0"
+                        StrokeShape="RoundRectangle 9"
+                        Padding="5,1"
+                        HorizontalOptions="End"
+                        VerticalOptions="Start"
+                        IsVisible="{Binding FilterState.HasActiveFilters}">
+                    <Label Text="{Binding FilterState.ActiveFilterCount}"
+                           FontSize="10"
+                           FontAttributes="Bold"
+                           TextColor="White" />
+                </Border>
+            </Grid>
+
             <!-- Rescan button (same sync glyph as the refresh button on Project details) -->
-            <cv:ActionButton Grid.Column="2"
+            <cv:ActionButton Grid.Column="3"
                              Text="Rescan all"
                              Glyph="&#xf2f1;"
                              VerticalOptions="Center"
@@ -94,16 +115,9 @@
                         Stroke="{StaticResource Border}">
                 <ScrollView>
                     <VerticalStackLayout>
-                        <Grid Padding="16,16,16,0" ColumnDefinitions="*,Auto" ColumnSpacing="12">
-                            <Label Grid.Column="0"
-                                    Text="Projects"
-                                    Style="{StaticResource SectionTitle}" />
-                            <Button Grid.Column="1"
-                                    Text="&#xf005; Favorites"
-                                    Style="{StaticResource TextButton}"
-                                    VerticalOptions="Center"
-                                    Command="{Binding ToggleFavoritesFilterCommand, Mode=OneTime}" />
-                        </Grid>
+                        <Label Text="Projects"
+                                Style="{StaticResource SectionTitle}"
+                                Padding="16,16,16,0" />
 
                         <CollectionView x:Name="ProjectListView"
                                         ItemsSource="{Binding Projects}"
@@ -232,10 +246,10 @@
                             </CollectionView.ItemTemplate>
                         </CollectionView>
 
-                        <!-- Empty state -->
+                        <!-- Empty state: nothing scanned yet -->
                         <VerticalStackLayout Padding="16"
                                                 Spacing="8"
-                                                IsVisible="{Binding Projects.Count, Converter={StaticResource IntToEmptyVisibilityConverter}}">
+                                                IsVisible="{Binding ShowNoProjectsState}">
                             <Label Text="No projects found yet."
                                     Style="{StaticResource HintLabel}"
                                     FontSize="14"
@@ -243,6 +257,24 @@
                             <Label Text="Add a folder and scan to discover your projects."
                                     Style="{StaticResource HintLabel}"
                                     HorizontalOptions="Center" />
+                        </VerticalStackLayout>
+
+                        <!-- Empty state: the search or filters exclude every project -->
+                        <VerticalStackLayout Padding="16"
+                                                Spacing="8"
+                                                IsVisible="{Binding ShowNoMatchesState}">
+                            <Label Text="No projects match."
+                                    Style="{StaticResource HintLabel}"
+                                    FontSize="14"
+                                    HorizontalOptions="Center" />
+                            <Label Text="Adjust your search or filters."
+                                    Style="{StaticResource HintLabel}"
+                                    HorizontalOptions="Center" />
+                            <Button Text="Reset filters"
+                                    Style="{StaticResource TextButton}"
+                                    HorizontalOptions="Center"
+                                    IsVisible="{Binding FilterState.HasActiveFilters}"
+                                    Command="{Binding ClearFiltersCommand, Mode=OneTime}" />
                         </VerticalStackLayout>
                     </VerticalStackLayout>
                 </ScrollView>
